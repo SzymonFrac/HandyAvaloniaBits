@@ -3,5 +3,6 @@
   <Project Path="HandyAvaloniaBits.Controls/HandyAvaloniaBits.Controls.csproj" />
   <Project Path="HandyAvaloniaBits.Diagnostics/HandyAvaloniaBits.Diagnostics.csproj" />
   <Project Path="HandyAvaloniaBits.Fluent/HandyAvaloniaBits.Fluent.csproj" />
+  <Project Path="HandyAvaloniaBits.MVVM/HandyAvaloniaBits.MVVM.csproj" Id="9da68ba5-8cd6-4194-99bd-c33840c2e7c9" />
   <Project Path="HandyAvaloniaBits.PageTransitions/HandyAvaloniaBits.PageTransitions.csproj" />
 </Solution>

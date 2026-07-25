@@ -4,11 +4,11 @@ using ReactiveUI;
 
 namespace HandyAvaloniaBits.Fluent.Abstract;
 
-public abstract class ReactiveAppWindow<TAppWindow, TViewModel> : FAAppWindow, IViewFor<TViewModel>
-    where TAppWindow : FAAppWindow, IViewFor<TViewModel>
+public abstract class ReactiveAppWindow<TViewModel> : FAAppWindow, IViewFor<TViewModel>
     where TViewModel : ReactiveObject
 {
-    public static readonly StyledProperty<TViewModel?> ViewModelProperty = AvaloniaProperty.Register<TAppWindow, TViewModel?>(nameof(ViewModel));
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("AvaloniaProperty", "AVP1002", Justification = "Generic avalonia property is expected here.")]
+    public static readonly StyledProperty<TViewModel?> ViewModelProperty = AvaloniaProperty.Register<ReactiveAppWindow<TViewModel>, TViewModel?>(nameof(ViewModel));
 
     public TViewModel? ViewModel
     {
