@@ -4,6 +4,8 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using HandyAvaloniaBits.PageTransitions.Models;
 using HandyAvaloniaBits.PageTransitions.Models.ShapeCutout.Implementations;
@@ -39,10 +41,13 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
 
     public bool WaveRotate { get; init; } = false;
 
+
     public async Task Start(Visual? from, Visual? to, bool forward, CancellationToken cancellationToken = default)
     {
         if ((from?.GetVisualParent(), to?.GetVisualParent()) is not (Panel parentFrom, Panel parentTo))
             return;
+
+        StartDummyAnimation(from, cancellationToken);
 
 
         Stopwatch stopwatch;
@@ -146,12 +151,53 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
         parentTo.OpacityMask = parentOpacityMask;
     }
 
+    /// <summary>
+    /// Avalonia's renderer doesn't render the opacity mask correctly as the drawing context updates.<br/>
+    /// Invalidating the layout/render nor requesting animation frames from the top level doesn't force any updates.<br/>
+    /// A dummy animation forces the renderer to do work as a workaround.
+    /// </summary>
+    private void StartDummyAnimation(Visual on, CancellationToken cancellationToken = default)
+    {
+        var duration = Bidirectional ? TransitionDuration * 2 : TransitionDuration;
+        var dummy = new Animation
+        {
+            Duration = duration,
+            Children =
+            {
+                new KeyFrame()
+                {
+                    Setters =
+                    {
+                        new Setter
+                        {
+                            Property = Visual.OpacityProperty,
+                            Value = 1d
+                        }
+                    },
+                    Cue = new Cue(0d)
+                },
+                new KeyFrame()
+                {
+                    Setters =
+                    {
+                        new Setter
+                        {
+                            Property = Visual.OpacityProperty,
+                            Value = .99d
+                        }
+                    },
+                    Cue = new Cue(1d)
+                }
+            }
+        };
+
+        Dispatcher.UIThread.Post(async () => await dummy.RunAsync(on, cancellationToken));
+    }
 
 
     private sealed class GridShapeCutoutGrid
     {
         private System.Drawing.Point? sizeInCutouts;
-        private AbstractGridShapeCutoutLerpFactory? factory;
 
         private IEnumerable<GridShapeCutout>? cutouts;
 
@@ -172,7 +218,7 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
             (int)Math.Ceiling(WindowBounds.Width / DestinationRect.Width),
             (int)Math.Ceiling(WindowBounds.Height / DestinationRect.Height));
 
-        public AbstractGridShapeCutoutLerpFactory Factory => factory ??= Corner switch
+        public AbstractGridShapeCutoutLerpFactory Factory => field ??= Corner switch
         {
             Corner.TopLeft => new TopLeftGridShapeCutoutLerpFactory
             {
