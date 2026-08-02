@@ -40,66 +40,28 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
 
     public async Task Start(Visual? from, Visual? to, bool forward, CancellationToken cancellationToken = default)
     {
-        if ((from?.GetVisualParent(), to?.GetVisualParent()) is not (Panel fromParent, Panel toParent))
+        if ((from?.GetVisualParent(), to?.GetVisualParent()) is not (Visual fromParent, Visual toParent))
             return;
-        //if ((from, to) is not (Visual, Visual))
-        //    return;
 
         StartDummyAnimation(from, cancellationToken);
 
-
         var topLevel = TopLevel.GetTopLevel(from)!;
 
-        //using var rtb = new RenderTargetBitmap(PixelSize.FromSize(to.Bounds.Size, 1));
-        //var opacityMask = new ImageBrush(rtb)
-        //{
-        //    Stretch = Stretch.Fill,
-        //    SourceRect = new(0, 0, 1, 1, RelativeUnit.Relative)
-        //};
-
-        //var toOpacityMask = to.OpacityMask;
-        //from.OpacityMask = opacityMask;
-        //to.OpacityMask = opacityMask;
-
-        //var gridFrom = new GridShapeCutoutGrid
-        //{
-        //    WindowBounds = to.Bounds,
-        //    DestinationRect = DestinationRect,
-        //    Corner = TransitionFrom,
-        //    Shape = Shape,
-        //    TotalFrames = TotalFrames,
-        //    FillCutoutFrames = CutoutFillFrames,
-        //    RotateAngleRad = WaveRotate ? Math.Tau : 0
-        //};
 
         from.IsVisible = true;
         to.IsVisible = false;
 
-        await AnimateFrom(/*gridFrom, rtb,*/topLevel, fromParent, toParent, cancellationToken);
+        await AnimateFrom(topLevel, fromParent, toParent, cancellationToken);
 
 
         if (MidwayDelay is not null)
             await Task.Delay(MidwayDelay.Value, cancellationToken);
 
 
-        //var gridTo = new GridShapeCutoutGrid
-        //{
-        //    WindowBounds = to.Bounds,
-        //    DestinationRect = DestinationRect,
-        //    Corner = TransitionFrom,
-        //    Shape = Shape,
-        //    TotalFrames = TotalFrames,
-        //    FillCutoutFrames = CutoutFillFrames,
-        //    RotateAngleRad = WaveRotate ? -Math.Tau : 0
-        //};
-
         from.IsVisible = false;
         to.IsVisible = true;
 
-        await AnimateTo(/*gridTo, rtb,*/ topLevel, fromParent, toParent, cancellationToken);
-
-
-        //to.OpacityMask = toOpacityMask;
+        await AnimateTo(topLevel, fromParent, toParent, cancellationToken);
     }
 
     /// <summary>
@@ -144,7 +106,7 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
         Dispatcher.UIThread.Post(async () => await dummy.RunAsync(on, cancellationToken));
     }
 
-    private async Task AnimateFrom(/*GridShapeCutoutGrid grid, RenderTargetBitmap rtb, */TopLevel topLevel, Panel from, Panel to, CancellationToken cancellationToken = default)
+    private async Task AnimateFrom(TopLevel topLevel, Visual from, Visual to, CancellationToken cancellationToken = default)
     {
         using var rtbFrom = new RenderTargetBitmap(PixelSize.FromSize(to.Bounds.Size, 1));
         var opacityMaskFrom = new ImageBrush(rtbFrom)
@@ -153,12 +115,10 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
             SourceRect = new(0, 0, 1, 1, RelativeUnit.Relative)
         };
 
-
-        var parentFromOpacityMask = from.OpacityMask;
         from.OpacityMask = opacityMaskFrom;
 
 
-        var gridFrom = new GridShapeCutoutGrid
+        var gridFrom = new ShapeCutoutGrid
         {
             WindowBounds = to.Bounds,
             DestinationRect = DestinationRect,
@@ -198,7 +158,7 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
         await tcs.Task;
     }
 
-    private async Task AnimateTo(/*GridShapeCutoutGrid grid, RenderTargetBitmap rtb,*/TopLevel topLevel, Panel from, Panel to, CancellationToken cancellationToken = default)
+    private async Task AnimateTo(TopLevel topLevel, Visual from, Visual to, CancellationToken cancellationToken = default)
     {
         using var rtbTo = new RenderTargetBitmap(PixelSize.FromSize(to.Bounds.Size, 1));
         var opacityMaskTo = new ImageBrush(rtbTo)
@@ -207,12 +167,10 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
             SourceRect = new RelativeRect(0, 0, 1, 1, RelativeUnit.Relative)
         };
 
-
-        var parentOpacityMask = to.OpacityMask;
         to.OpacityMask = opacityMaskTo;
 
 
-        var gridTo = new GridShapeCutoutGrid
+        var gridTo = new ShapeCutoutGrid
         {
             WindowBounds = to.Bounds,
             DestinationRect = DestinationRect,
@@ -251,7 +209,7 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
         await tcs.Task;
     }
 
-    private sealed class GridShapeCutoutGrid
+    private sealed class ShapeCutoutGrid
     {
         private System.Drawing.Point? sizeInCutouts;
 
