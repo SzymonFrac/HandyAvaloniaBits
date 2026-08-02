@@ -17,15 +17,12 @@ namespace HandyAvaloniaBits.PageTransitions;
 
 public sealed class ShapeCutoutWaveTransition : IPageTransition
 {
-    private TimeSpan? frameTime;
-
     public Geometry Shape { get; init; } = new EllipseGeometry { RadiusX = 2, RadiusY = 2 };
 
 
     public TimeSpan TransitionDuration { get; init; } = TimeSpan.FromSeconds(1);
     public uint TargetFPS { get; init; } = 100;
     public double CutoutFillRatio { get; init; } = .25;
-    public TimeSpan FrameTime => frameTime ??= TimeSpan.FromSeconds(1.0 / TargetFPS);
 
     public Easing Easing { get; init; } = Easing.Parse("0,0 1,1");
 
@@ -36,119 +33,73 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
 
     public Corner TransitionFrom { get; init; } = Corner.BottomRight;
 
-    public bool Bidirectional { get; init; } = true;
     public TimeSpan? MidwayDelay { get; init; }
 
-    public bool WaveRotate { get; init; } = false;
+    public bool WaveRotate { get; init; } = true;
 
 
     public async Task Start(Visual? from, Visual? to, bool forward, CancellationToken cancellationToken = default)
     {
-        if ((from?.GetVisualParent(), to?.GetVisualParent()) is not (Panel parentFrom, Panel parentTo))
+        if ((from?.GetVisualParent(), to?.GetVisualParent()) is not (Panel fromParent, Panel toParent))
             return;
+        //if ((from, to) is not (Visual, Visual))
+        //    return;
 
         StartDummyAnimation(from, cancellationToken);
 
 
-        Stopwatch stopwatch;
-        double t;
+        var topLevel = TopLevel.GetTopLevel(from)!;
 
-        if (Bidirectional)
-        {
-            // transition from
+        //using var rtb = new RenderTargetBitmap(PixelSize.FromSize(to.Bounds.Size, 1));
+        //var opacityMask = new ImageBrush(rtb)
+        //{
+        //    Stretch = Stretch.Fill,
+        //    SourceRect = new(0, 0, 1, 1, RelativeUnit.Relative)
+        //};
 
-            from.IsVisible = true;
-            to.IsVisible = false;
+        //var toOpacityMask = to.OpacityMask;
+        //from.OpacityMask = opacityMask;
+        //to.OpacityMask = opacityMask;
 
-            using var rtbFrom = new RenderTargetBitmap(PixelSize.FromSize(parentTo.Bounds.Size, 1));
-            var opacityMaskFrom = new ImageBrush(rtbFrom)
-            {
-                Stretch = Stretch.Fill,
-                SourceRect = new(0, 0, 1, 1, RelativeUnit.Relative)
-            };
+        //var gridFrom = new GridShapeCutoutGrid
+        //{
+        //    WindowBounds = to.Bounds,
+        //    DestinationRect = DestinationRect,
+        //    Corner = TransitionFrom,
+        //    Shape = Shape,
+        //    TotalFrames = TotalFrames,
+        //    FillCutoutFrames = CutoutFillFrames,
+        //    RotateAngleRad = WaveRotate ? Math.Tau : 0
+        //};
 
+        from.IsVisible = true;
+        to.IsVisible = false;
 
-            var parentFromOpacityMask = parentFrom.OpacityMask;
-            parentFrom.OpacityMask = opacityMaskFrom;
-
-
-            var gridFrom = new GridShapeCutoutGrid
-            {
-                WindowBounds = parentTo.Bounds,
-                DestinationRect = DestinationRect,
-                Corner = TransitionFrom,
-                Shape = Shape,
-                TotalFrames = TotalFrames,
-                FillCutoutFrames = CutoutFillFrames,
-                RotateAngleRad = WaveRotate ? Math.Tau : 0
-            };
+        await AnimateFrom(/*gridFrom, rtb,*/topLevel, fromParent, toParent, cancellationToken);
 
 
-            stopwatch = Stopwatch.StartNew();
-            t = 0;
-            while (t <= 1)
-            {
-                t = stopwatch.Elapsed.TotalSeconds / TransitionDuration.TotalSeconds;
-                var rt = 1 - t;
-                var eased = Easing.Ease(rt);
-
-                using (var dc = rtbFrom.CreateDrawingContext(true))
-                    gridFrom.Update(in eased, in dc);
-
-                await Task.Delay(FrameTime, cancellationToken);
-            }
+        if (MidwayDelay is not null)
+            await Task.Delay(MidwayDelay.Value, cancellationToken);
 
 
-            if (MidwayDelay is not null)
-                await Task.Delay(MidwayDelay.Value, cancellationToken);
-
-            parentFrom.OpacityMask = parentFromOpacityMask;
-        }
-
-
-        // transition to
+        //var gridTo = new GridShapeCutoutGrid
+        //{
+        //    WindowBounds = to.Bounds,
+        //    DestinationRect = DestinationRect,
+        //    Corner = TransitionFrom,
+        //    Shape = Shape,
+        //    TotalFrames = TotalFrames,
+        //    FillCutoutFrames = CutoutFillFrames,
+        //    RotateAngleRad = WaveRotate ? -Math.Tau : 0
+        //};
 
         from.IsVisible = false;
         to.IsVisible = true;
 
-        using var rtbTo = new RenderTargetBitmap(PixelSize.FromSize(parentTo.Bounds.Size, 1));
-        var opacityMaskTo = new ImageBrush(rtbTo)
-        {
-            Stretch = Stretch.Fill,
-            SourceRect = new RelativeRect(0, 0, 1, 1, RelativeUnit.Relative)
-        };
+        await AnimateTo(/*gridTo, rtb,*/ topLevel, fromParent, toParent, cancellationToken);
 
 
-        var parentOpacityMask = parentTo.OpacityMask;
-        parentTo.OpacityMask = opacityMaskTo;
-
-
-        var gridTo = new GridShapeCutoutGrid
-        {
-            WindowBounds = parentTo.Bounds,
-            DestinationRect = DestinationRect,
-            Corner = TransitionFrom,
-            Shape = Shape,
-            TotalFrames = TotalFrames,
-            FillCutoutFrames = CutoutFillFrames,
-            RotateAngleRad = WaveRotate ? -Math.Tau : 0
-        };
-
-
-        stopwatch = Stopwatch.StartNew();
-        t = 0;
-        while (t <= 1)
-        {
-            t = stopwatch.Elapsed.TotalSeconds / TransitionDuration.TotalSeconds;
-            var eased = Easing.Ease(t);
-
-            using (var dc = rtbTo.CreateDrawingContext())
-                gridTo.Update(in eased, in dc);
-
-            await Task.Delay(FrameTime, cancellationToken);
-        }
-
-        parentTo.OpacityMask = parentOpacityMask;
+        //to.OpacityMask = toOpacityMask;
     }
 
     /// <summary>
@@ -158,10 +109,9 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
     /// </summary>
     private void StartDummyAnimation(Visual on, CancellationToken cancellationToken = default)
     {
-        var duration = Bidirectional ? TransitionDuration * 2 : TransitionDuration;
         var dummy = new Animation
         {
-            Duration = duration,
+            Duration = TransitionDuration * 2,
             Children =
             {
                 new KeyFrame()
@@ -171,10 +121,10 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
                         new Setter
                         {
                             Property = Visual.OpacityProperty,
-                            Value = 1d
+                            Value = 1
                         }
                     },
-                    Cue = new Cue(0d)
+                    Cue = new Cue(0)
                 },
                 new KeyFrame()
                 {
@@ -183,10 +133,10 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
                         new Setter
                         {
                             Property = Visual.OpacityProperty,
-                            Value = .99d
+                            Value = .999
                         }
                     },
-                    Cue = new Cue(1d)
+                    Cue = new Cue(1)
                 }
             }
         };
@@ -194,12 +144,116 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
         Dispatcher.UIThread.Post(async () => await dummy.RunAsync(on, cancellationToken));
     }
 
+    private async Task AnimateFrom(/*GridShapeCutoutGrid grid, RenderTargetBitmap rtb, */TopLevel topLevel, Panel from, Panel to, CancellationToken cancellationToken = default)
+    {
+        using var rtbFrom = new RenderTargetBitmap(PixelSize.FromSize(to.Bounds.Size, 1));
+        var opacityMaskFrom = new ImageBrush(rtbFrom)
+        {
+            Stretch = Stretch.Fill,
+            SourceRect = new(0, 0, 1, 1, RelativeUnit.Relative)
+        };
+
+
+        var parentFromOpacityMask = from.OpacityMask;
+        from.OpacityMask = opacityMaskFrom;
+
+
+        var gridFrom = new GridShapeCutoutGrid
+        {
+            WindowBounds = to.Bounds,
+            DestinationRect = DestinationRect,
+            Corner = TransitionFrom,
+            Shape = Shape,
+            TotalFrames = TotalFrames,
+            FillCutoutFrames = CutoutFillFrames,
+            RotateAngleRad = WaveRotate ? Math.Tau : 0
+        };
+
+
+        TimeSpan initial;
+        var tcs = new TaskCompletionSource();
+        using var cancelCallback = cancellationToken.Register(tcs.SetResult);
+
+        void NextFrame(TimeSpan t)
+        {
+            var elapsed = t - initial;
+            var progress = 1 - (elapsed.TotalSeconds / TransitionDuration.TotalSeconds);
+            var eased = Easing.Ease(progress);
+
+            using (var dc = rtbFrom.CreateDrawingContext(true))
+                gridFrom.Update(in eased, in dc);
+
+
+            if (progress >= 0)
+                topLevel.RequestAnimationFrame(NextFrame);
+            else
+                tcs.TrySetResult();
+        }
+
+        topLevel.RequestAnimationFrame(t =>
+        {
+            initial = t;
+            NextFrame(t);
+        });
+        await tcs.Task;
+    }
+
+    private async Task AnimateTo(/*GridShapeCutoutGrid grid, RenderTargetBitmap rtb,*/TopLevel topLevel, Panel from, Panel to, CancellationToken cancellationToken = default)
+    {
+        using var rtbTo = new RenderTargetBitmap(PixelSize.FromSize(to.Bounds.Size, 1));
+        var opacityMaskTo = new ImageBrush(rtbTo)
+        {
+            Stretch = Stretch.Fill,
+            SourceRect = new RelativeRect(0, 0, 1, 1, RelativeUnit.Relative)
+        };
+
+
+        var parentOpacityMask = to.OpacityMask;
+        to.OpacityMask = opacityMaskTo;
+
+
+        var gridTo = new GridShapeCutoutGrid
+        {
+            WindowBounds = to.Bounds,
+            DestinationRect = DestinationRect,
+            Corner = TransitionFrom,
+            Shape = Shape,
+            TotalFrames = TotalFrames,
+            FillCutoutFrames = CutoutFillFrames,
+            RotateAngleRad = WaveRotate ? -Math.Tau : 0
+        };
+
+        TimeSpan initial;
+        var tcs = new TaskCompletionSource();
+        using var cancelCallback = cancellationToken.Register(tcs.SetResult);
+
+        void NextFrame(TimeSpan t)
+        {
+            var elapsed = t - initial;
+            var progress = elapsed.TotalSeconds / TransitionDuration.TotalSeconds;
+            var eased = Easing.Ease(progress);
+
+            using (var dc = rtbTo.CreateDrawingContext(true))
+                gridTo.Update(in eased, in dc);
+
+
+            if (progress <= 1)
+                topLevel.RequestAnimationFrame(NextFrame);
+            else
+                tcs.TrySetResult();
+        }
+
+        topLevel.RequestAnimationFrame(t =>
+        {
+            initial = t;
+            NextFrame(t);
+        });
+        await tcs.Task;
+    }
 
     private sealed class GridShapeCutoutGrid
     {
         private System.Drawing.Point? sizeInCutouts;
-
-        private IEnumerable<GridShapeCutout>? cutouts;
 
         public required Geometry Shape { get; init; }
 
@@ -260,7 +314,7 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
         };
 
 
-        private IEnumerable<GridShapeCutout> GetCutouts() =>
+        private IEnumerable<GridShapeCutout> Cutouts => field ??=
             Enumerable.Range(0, SizeInCutouts.X)
                 .SelectMany(x => Enumerable.Range(0, SizeInCutouts.Y).Select(y => new Point(x, y)))
                 .Select(relativePoint =>
@@ -271,7 +325,7 @@ public sealed class ShapeCutoutWaveTransition : IPageTransition
 
         public void Update(in double t, in DrawingContext dc)
         {
-            foreach (var cutout in cutouts ??= GetCutouts())
+            foreach (var cutout in Cutouts)
                 cutout.Update(in t, in dc);
         }
     }
